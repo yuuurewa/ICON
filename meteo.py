@@ -364,13 +364,6 @@ def draw_snowflakes(fig):
             zorder=-1
         )
 
-def draw_christmas_tree(fig):
-    img = plt.imread(f"{Path(__file__).resolve().parent}/tree.png")
-    imagebox = OffsetImage(img, zoom=0.08)
-    ab = AnnotationBbox(imagebox, (0.035, 0.08), xycoords='figure fraction', frameon=False, box_alignment=(0.5, 0.5),
-                        zorder=-2)
-    fig.add_artist(ab)
-
 def draw_meteogram(path, lat, lon, station_name, header_coords, output_dir=None, grid_type=None):
     if grid_type is None:
         grid_type = detect_grid_type(path)
@@ -407,7 +400,6 @@ def draw_meteogram(path, lat, lon, station_name, header_coords, output_dir=None,
     fig = plt.figure(figsize=(11.69, 8.27), dpi=300)
     axes = setup_axes(fig)
     draw_snowflakes(fig)
-    draw_christmas_tree(fig)
     setup_header(axes['header'], start_date, grid_type, station_name, header_coords)
 
     # ===== ВЕТЕР =====
