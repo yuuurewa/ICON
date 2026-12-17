@@ -50,6 +50,24 @@ class BasePlot:
         self.date = date
         self.ftp_user = ftp_user
 
+        self.additional_points = [
+            {'name': 'Туруханск', 'lon': 87.96, 'lat': 65.79},
+            {'name': 'Игарка', 'lon': 86.57, 'lat': 67.47},
+            {'name': 'Сев.-Енисейский', 'lon': 93.03, 'lat': 60.37},
+            {'name': 'П. Тунгуска', 'lon': 89.98, 'lat': 61.59},
+            {'name': 'Нижневартовск', 'lon': 76.59, 'lat': 60.94},
+            {'name': 'Каргасок', 'lon': 80.88, 'lat': 59.05},
+            {'name': 'Тара', 'lon': 74.38, 'lat': 56.90},
+            {'name': 'Тобольск', 'lon': 68.27, 'lat': 58.23},
+            {'name': 'Новый Уренгой', 'lon': 76.67, 'lat': 66.12},
+            {'name': 'Мирный', 'lon': 114.02, 'lat': 62.54},
+            {'name': 'Братск', 'lon': 101.65, 'lat': 56.28},
+            {'name': 'Ербогачен', 'lon': 108.27, 'lat': 61.33},
+            {'name': 'Северобайкальск', 'lon': 109.60, 'lat': 55.61},
+            {'name': 'Новая Чара', 'lon': 118.32, 'lat': 56.80},
+            {'name': 'Саскылах', 'lon': 114.47, 'lat': 71.97},
+        ]
+
     def create(self, text_left, text_right, description, fc_time, lead_time, resolution: float, right_pos=None):
         self.fig = plt.figure(figsize=self.figsize, dpi=200)
         self.ax = self.fig.add_subplot(1, 1, 1, projection=self.proj)
@@ -70,19 +88,52 @@ class BasePlot:
         gl.top_labels = False
         gl.right_labels = False
 
+        dy = 0.075 if resolution == 2.2 else 0.2
+
         # Add city point
         plt.rcParams.update({'font.size': 10})
+
         for c in self.cities:
             if c['lon'] < 84:
                 alignment = 'right'
             else:
                 alignment = 'left'
+
+            city_dy = dy - 0.9 if c['name'] == 'Улан-Удэ' else dy
+
             self.ax.plot(c['lon'], c['lat'], marker='o', color='red', markersize=3, alpha=1,
                      transform=self.transform, zorder=40)  # transform=crs.Geodetic())
-            self.ax.text(c['lon'], c['lat'] + 0.2, c['name'],
-                     horizontalalignment=alignment,
+            self.ax.text(c['lon'], c['lat'] + city_dy, c['name'],
+                     horizontalalignment=alignment, fontsize=9,
                      transform=self.transform, zorder=50)  # transform=crs.Geodetic())
 
+        # Add additional points
+        for p in self.additional_points:
+
+            if not (self.extent[0] <= p['lon'] <= self.extent[1] and
+                    self.extent[2] <= p['lat'] <= self.extent[3]):
+                continue
+
+            if p['lon'] < 84:
+                alignment = 'right'
+            else:
+                alignment = 'left'
+
+            if p['name'] in ('Новый Уренгой', 'Нижневартовск'):
+                alignment = 'left'
+
+            self.ax.plot(
+                p['lon'], p['lat'],
+                marker='o', color='red', markersize=2, alpha=1,
+                transform=self.transform, zorder=40
+            )
+
+            self.ax.text(
+                p['lon'], p['lat'] + 0.2, p['name'],
+                fontsize=8,
+                horizontalalignment=alignment,
+                transform=self.transform, zorder=50
+            )
         for spine in self.ax.spines.values():
             spine.set_linewidth(1.5)
             spine.set_color('black')
@@ -484,6 +535,8 @@ class Map6kmKz(BasePlot):
         {"name": "Томск", "lat": 56.29, "lon": 84.57},
         {"name": "Астана", "lat": 51.13, "lon": 71.43},
         {"name": "Улан-Батор", "lat": 47.92, "lon": 106.92},
+        {'name': 'Улан-Удэ', 'lon': 107.63, 'lat': 51.80},
+        {'name': 'Пермь', 'lon': 56.25, 'lat': 58.01},
     )
 
 

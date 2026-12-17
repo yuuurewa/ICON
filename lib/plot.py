@@ -88,7 +88,6 @@ class PlotParameter:
 
     def lpi_max24(self, hours_step=24, cut=None) -> None:
         description = f"Макс. молниевый потенциал ({hours_step} ч)"
-
         # title = f"{description}{self.title}"
         cbar = cbar_full[self.resolution]
         cbar["label"] = "Max молн за 24ч, Дж/м2"
@@ -97,7 +96,6 @@ class PlotParameter:
 
     def sdi2_max24(self, hours_step=24, cut=None) -> None:
         description = f"Индекс суперъячейки (SDI) ({hours_step} ч)"
-
         # title = f"{}{self.title}"
         cbar = cbar_full[self.resolution]
         cbar["label"] = "SDI_2 за 24 часа, 1/с"
@@ -106,29 +104,26 @@ class PlotParameter:
 
     def hail_max(self, hours_step=24, cut=None) -> None:
         description = f"Макс. град ({hours_step} ч)"
-
         # title = f"{description}{self.title}"
         cbar = cbar_full[self.resolution]
         cbar["label"] = f"Max диам. града за {hours_step} час(а), мм"
         return self._plot_max(name="dhail_avg", data_step_minutes=5, cbar=cbar,
                        bounds=hail_bounds, description=description, cmap_list=hail_cmap, hours_step=hours_step, cut=cut)
 
-    def gust_max(self, hours_step: int=24, cut=None) -> None:
-        description = f"Максимальные порывы ветра ({hours_step} ч)"
+    def gust_max(self, hours_step: int = 24, cut=None) -> None:
+        description = "Максимальные порывы ветра"
+        cbar = cbar_full[self.resolution].copy()
 
-        # title = f"{description} за {hours_step} часа(ов){self.title}"
-        cbar = cbar_full[self.resolution]
         if self.resolution == 6.6:
             step = 180
         else:
             step = 60
-        cbar["label"] = f"Макс. порывы ветра за {hours_step} ч., м/с"
-        return self._plot_max(name="vmax_10m", data_step_minutes=step, cbar=cbar,
-                       bounds=gust_bounds, description=description, cmap_list=gust_cmap, hours_step=hours_step, cut=cut)
+
+        return self._plot_max(name="vmax_10m", data_step_minutes=step, cbar=cbar, bounds=gust_bounds,
+                              description=description, cmap_list=gust_cmap, hours_step=hours_step, cut=cut)
 
     def stp_max24(self, hours_step=24, cut=None) -> None:
         description = "Макс. STP"
-
         # title = f"{description}{self.title}"
         cbar = cbar_full[self.resolution]
         if self.resolution == 6.6:
@@ -140,20 +135,29 @@ class PlotParameter:
                        bounds=stp_levels, description=description, cmap_list=gust_cmap[1:], extend='max', hours_step=hours_step, cut=cut)
 
     def precip_sum(self, hours_step: int = 24, cut=None) -> None:
-        description = f"Осадки за предыдущие {hours_step} ч"
-        # title = f"{description} за {hours_step} часа(ов){self.title}"
-        cbar = cbar_full[self.resolution]
-        cbar["label"] = f"Осадки за {hours_step} ч., мм"
         if hours_step == 24:
             hours = self.aggregation_hours
         else:
             hours = self.half_aggregation_hours
+
+        if self.model_time.hour in (6, 18):
+            if hours_step == 12:
+                hours = [0, 6, 18, 30, 42]
+            elif hours_step == 24:
+                hours = [0, 18, 42]
+
         start_hour = hours[0]
         end_hours = hours[1:]
+
+        cbar = cbar_full[self.resolution].copy()
         bounds = [int(v * 3) if v > 1 else v for v in prec_bounds]
         tot_prec_previous = np.zeros(self.lats.shape)
         filenames = []
+
         for end_hour in end_hours:
+            current_hours_step = end_hour - start_hour
+            description = f"Осадки за предыдущие {current_hours_step} ч"
+            cbar["label"] = f"Осадки за {current_hours_step} ч., мм"
             for _ in model_fileset(start_hour * 60, end_hour * 60, hours_step * 60):
                 tot_prec_previous = gaussian_filter(self.model.tot_prec.values, 1)
             for lead_time_minutes in model_fileset(end_hour * 60, end_hour * 60 + 1, 60):
@@ -183,49 +187,85 @@ class PlotParameter:
         return filenames
 
     def _plot_max(self, *, name: str, data_step_minutes: int, cbar: dict, bounds: tuple, description: str,
-                  threshold: float = None, hours_step: int = 24, cut, **kwargs) -> None:
+                  threshold: float = None, hours_step: int = 24, cut=None, **kwargs) -> None:
         da = xr.DataArray()
+
         if hours_step == 24:
             hours = self.aggregation_hours
         else:
             hours = self.half_aggregation_hours
+
+        if self.model_time.hour in (6, 18):
+            if hours_step == 12:
+                hours = [0, 6, 18, 30, 42]
+            elif hours_step == 24:
+                hours = [0, 18, 42]
+
         start_hours = hours[:-1]
         end_hours = hours[1:]
         filenames = []
+
         for j, start_hour in enumerate(start_hours):
+            current_hours_step = end_hours[j] - start_hour
+            current_description = (
+                f"{description} за {current_hours_step} ч"
+            )
+            cbar_current = cbar.copy()
+            cbar_current["label"] = (
+                f"Макс. порывы ветра за {current_hours_step} ч., м/с"
+            )
+
             for i, lead_time_minutes in enumerate(
-                    model_fileset(start_hour * 60, end_hours[j] * 60 + 1, data_step_minutes)):
+                    model_fileset(
+                        start_hour * 60,
+                        end_hours[j] * 60 + 1,
+                        data_step_minutes
+                    )):
+
                 parameter = getattr(self.model, name).array
                 lead_time_hours = lead_time_minutes / 60
+
                 if lead_time_hours == end_hours[j]:
                     da = xr.concat([da, parameter], "time")
+
                     fc_time = self.model_time + timedelta(minutes=lead_time_minutes)
                     fc_time = fc_time.strftime("%d.%m.%Y %H UTC")
+
                     lead_time = f"({start_hour}-{int(lead_time_hours)})"
-                    # title_fc = f"{fc_time}, {title} +({start_hour}-{int(lead_time_hours)})ч"
-                    self.plot_map.create(self.text_left, self.text_right, description, fc_time, lead_time, self.resolution)
+
+                    self.plot_map.create(self.text_left, self.text_right, current_description, fc_time, lead_time,
+                                         self.resolution)
+
                     if threshold:
-                        min_values = np.where(np.abs(da.min(dim="time").values) >= threshold, da.min(dim="time"),
-                                              np.nan)
+                        min_values = np.where(np.abs(da.min(dim="time").values) >= threshold, da.min(dim="time"), np.nan)
                         self.plot_map.draw_contourf(min_values, self.lats, self.lons, bounds, **kwargs)
-                        max_values = np.where(np.abs(da.max(dim="time").values) >= threshold, da.max(dim="time"),
-                                              np.nan)
+                        max_values = np.where(np.abs(da.max(dim="time").values) >= threshold, da.max(dim="time"), np.nan)
                         c = self.plot_map.draw_contourf(max_values, self.lats, self.lons, bounds, **kwargs)
                     else:
-                        a = abs(self.lats - 55.2) + abs(self.lons - 88.6)
                         values = da.max(dim="time")
                         c = self.plot_map.draw_contourf(values, self.lats, self.lons, bounds, **kwargs)
-                    self.plot_map.draw_colorbar(c, cbar, bounds)
+
+                    self.plot_map.draw_colorbar(c, cbar_current, bounds)
+
                     if hours_step == 24:
                         if cut:
-                            filenames.append(self.plot_map.save(f"{self.model.name}_{self.resolution}_{cut}_MAX_{name}_{int(lead_time_hours)+1:03d}"))
+                            filenames.append(self.plot_map.save(
+                                f"{self.model.name}_{self.resolution}_{cut}_MAX_{name}_{int(lead_time_hours) + 1:03d}"
+                            ))
                         else:
-                            filenames.append(self.plot_map.save(f"{self.model.name}_{self.resolution}_MAX_{name}_{int(lead_time_hours)+1:03d}"))
+                            filenames.append(self.plot_map.save(
+                                f"{self.model.name}_{self.resolution}_MAX_{name}_{int(lead_time_hours) + 1:03d}"
+                            ))
                     else:
                         if cut:
-                            filenames.append(self.plot_map.save(f"{self.model.name}_{self.resolution}_{cut}_MAX_{name}_{int(lead_time_hours):03d}"))
+                            filenames.append(self.plot_map.save(
+                                f"{self.model.name}_{self.resolution}_{cut}_MAX_{name}_{int(lead_time_hours):03d}"
+                            ))
                         else:
-                            filenames.append(self.plot_map.save(f"{self.model.name}_{self.resolution}_MAX_{name}_{int(lead_time_hours):03d}"))
+                            filenames.append(self.plot_map.save(
+                                f"{self.model.name}_{self.resolution}_MAX_{name}_{int(lead_time_hours):03d}"
+                            ))
+
                     da = xr.DataArray()
 
                 if lead_time_hours == start_hours[j]:
