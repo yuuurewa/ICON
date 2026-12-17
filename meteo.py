@@ -16,6 +16,7 @@ from multiprocessing import Pool, cpu_count
 import sys
 from transliterate import translit
 from pathlib import Path
+from matplotlib.offsetbox import OffsetImage, AnnotationBbox
 
 locale.setlocale(locale.LC_TIME, "ru_RU.UTF-8")
 
@@ -330,6 +331,46 @@ def setup_common_axes(axes_list, start_date, ticks_3h):
         for x in ticks_24h:
             ax.axvline(x=x, color='black', linestyle='--', linewidth=1, alpha=0.7, zorder=10)
 
+def draw_snowflakes(fig):
+    snowflakes = [
+        # Левая сторона
+        (0.01, 0.1, 14),
+        (0.035, 0.19, 19),
+        (0.020, 0.30, 15),
+        (0.035, 0.42, 21),
+        (0.020, 0.54, 13),
+        (0.035, 0.66, 18),
+        (0.020, 0.78, 15),
+        (0.035, 0.90, 20),
+
+        # Правая сторона
+        (0.975, 0.08, 18),
+        (0.965, 0.19, 13),
+        (0.980, 0.30, 20),
+        (0.965, 0.42, 15),
+        (0.980, 0.54, 19),
+        (0.965, 0.66, 14),
+        (0.980, 0.78, 21),
+        (0.965, 0.90, 16),
+    ]
+    for x, y, size in snowflakes:
+        fig.text(
+            x, y, '❄',
+            fontsize=size,
+            color='#8BBDE0',
+            alpha=0.8,
+            ha='center',
+            va='center',
+            zorder=-1
+        )
+
+def draw_christmas_tree(fig):
+    img = plt.imread(f"{Path(__file__).resolve().parent}/tree.png")
+    imagebox = OffsetImage(img, zoom=0.08)
+    ab = AnnotationBbox(imagebox, (0.035, 0.08), xycoords='figure fraction', frameon=False, box_alignment=(0.5, 0.5),
+                        zorder=-2)
+    fig.add_artist(ab)
+
 def draw_meteogram(path, lat, lon, station_name, header_coords, output_dir=None, grid_type=None):
     if grid_type is None:
         grid_type = detect_grid_type(path)
@@ -365,6 +406,8 @@ def draw_meteogram(path, lat, lon, station_name, header_coords, output_dir=None,
 
     fig = plt.figure(figsize=(11.69, 8.27), dpi=300)
     axes = setup_axes(fig)
+    draw_snowflakes(fig)
+    draw_christmas_tree(fig)
     setup_header(axes['header'], start_date, grid_type, station_name, header_coords)
 
     # ===== ВЕТЕР =====
